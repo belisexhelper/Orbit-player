@@ -123,7 +123,9 @@ val SECTIONS = listOf(
 fun SettingsScreen(vm: AppViewModel) {
     val tv = LocalIsTv.current
     val c = Orbit.colors
-    val sections = SECTIONS.filter { tv || !it.tvOnly }
+    val st by vm.settings.collectAsState()
+    // "Launcher & kiosk" stays hidden (background) unless the panel turns it on.
+    val sections = SECTIONS.filter { (tv || !it.tvOnly) && (it.id != "launcher" || st.showLauncherKiosk) }
     if (tv) {
         val back = vm.settingsReturn
         var current by remember { mutableStateOf(back?.first?.takeIf { id -> sections.any { it.id == id } } ?: sections.first().id) }

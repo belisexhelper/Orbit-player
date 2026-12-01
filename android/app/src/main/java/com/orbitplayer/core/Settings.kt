@@ -55,6 +55,8 @@ data class AppSettings(
     val showSeries: Boolean = true,
     val showDownloads: Boolean = true,
     val showSpeedtest: Boolean = true,
+    // The "Launcher & kiosk" settings section is hidden unless the panel turns it on.
+    val showLauncherKiosk: Boolean = false,
 ) {
     /** Movies & series: how far ahead the player loads */
     val vodBufferMs: Int
@@ -87,6 +89,7 @@ data class AppSettings(
         .put("playlistRefreshHours", playlistRefreshHours).put("epgRefreshHours", epgRefreshHours).put("epgKeepPastDays", epgPastDays)
         .put("playLastChannelOnStart", startOnLastChannel).put("autostartOnBoot", autostartOnBoot).put("confirmExit", confirmExit).put("kioskMode", kioskMode).put("autoUpdateCheck", autoUpdateCheck)
         .put("showLive", showLive).put("showMovies", showMovies).put("showSeries", showSeries).put("showDownloads", showDownloads).put("showSpeedtest", showSpeedtest)
+        .put("showLauncherKiosk", showLauncherKiosk)
 
     companion object {
         fun fromJson(o: JSONObject, defaults: AppSettings = AppSettings()): AppSettings = defaults.copy(
@@ -129,6 +132,7 @@ data class AppSettings(
             showSeries = o.optBoolean("showSeries", defaults.showSeries),
             showDownloads = o.optBoolean("showDownloads", defaults.showDownloads),
             showSpeedtest = o.optBoolean("showSpeedtest", defaults.showSpeedtest),
+            showLauncherKiosk = o.optBoolean("showLauncherKiosk", defaults.showLauncherKiosk),
         )
     }
 
@@ -149,6 +153,7 @@ data class AppSettings(
             showSeries = ui?.optBoolean("showSeries", showSeries) ?: showSeries,
             showDownloads = ui?.optBoolean("showDownloads", showDownloads) ?: showDownloads,
             showSpeedtest = ui?.optBoolean("showSpeedtest", showSpeedtest) ?: showSpeedtest,
+            showLauncherKiosk = ui?.optBoolean("showLauncherKiosk", showLauncherKiosk) ?: showLauncherKiosk,
             playerEngine = player?.optString("engine")?.takeIf { it in listOf("exo", "vlc", "auto") } ?: playerEngine,
             hardwareDecoding = player?.optBoolean("hardwareDecoding", hardwareDecoding) ?: hardwareDecoding,
             autoReconnect = player?.optBoolean("autoReconnect", autoReconnect) ?: autoReconnect,

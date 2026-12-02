@@ -513,6 +513,32 @@ private suspend fun runDiagnostics(
     main("d05", DiagItem("Ping to the internet (google.com)", "measuring…", DiagStatus.PENDING))
     main("d05", latencyItem("Ping to the internet (google.com)", "google.com", 443, 10) { onStep("Ping to the internet… $it/10") })
 
+    // ---- management server (panel): the device's ID, whether it is registered, and whether the panel
+    // is reachable over the SAME connection used to register, plus the last connection error if any.
+    val base = com.orbitplayer.core.ServerClient.baseUrl(context)
+    val registered = com.orbitplayer.core.ServerClient.isRegistered(context)
+    main("d06", DiagItem(
+        "Device ID",
+        DeviceInfo.deviceIdPretty(context) + (if (registered) " · registered on panel" else " · not registered yet"),
+        if (registered) DiagStatus.GOOD else DiagStatus.WARN, mono = true,
+    ))
+    onStep("Checking management server…")
+    var mcode = -1
+    val mms = timed {
+        Net.api.newCall(Request.Builder().url("$base/api/health").build()).execute().use { mcode = it.code }
+    }
+    val merr = com.orbitplayer.core.ServerClient.lastError
+    main("d07", DiagItem(
+        "Management server",
+        buildString {
+            append(base); append(" · ")
+            append(if (mms != null && mcode in 200..299) "reachable (HTTP $mcode, $mms ms)" else if (mcode > 0) "blocked/error (HTTP $mcode)" else "not reachable")
+            if (!merr.isNullOrBlank()) append(" · last error: $merr")
+        },
+        when { mms != null && mcode in 200..299 && registered -> DiagStatus.GOOD; mms != null && mcode in 200..299 -> DiagStatus.WARN; else -> DiagStatus.BAD },
+        mono = true,
+    ))
+
     // ---- IPTV server(s)
     val playlists = vm.repo.db.playlists().all()
     if (playlists.isEmpty()) main("s00", DiagItem("IPTV", "no playlist added", DiagStatus.INFO))

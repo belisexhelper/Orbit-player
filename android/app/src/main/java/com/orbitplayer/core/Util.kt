@@ -45,11 +45,27 @@ object DeviceInfo {
         val sp = context.getSharedPreferences("orbit", Context.MODE_PRIVATE)
         val existing = sp.getString("device_id", null)
         if (existing != null && existing.matches(Regex("\\d{9}"))) return existing // keep a valid one
-        val r = java.security.SecureRandom()
-        val sb = StringBuilder()
-        sb.append(1 + r.nextInt(9)) // first digit 1-9, so it is always 9 digits
-        repeat(8) { sb.append(r.nextInt(10)) }
-        val id = sb.toString()
+        // Derive a 9-digit code from ANDROID_ID so it stays the SAME after an uninstall+reinstall
+        // (ANDROID_ID survives reinstall for the same signing key). The server re-binds the device to
+        // its existing row by this code, so a reinstalled device returns to the panel with its lists.
+        // Fall back to a random code only if ANDROID_ID is missing.
+        val androidId = runCatching {
+            android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID)
+        }.getOrNull()
+        val id = if (!androidId.isNullOrBlank()) {
+            val h = java.security.MessageDigest.getInstance("SHA-256").digest(androidId.toByteArray())
+            // 9 digits from the hash; force the first digit to 1-9 so it is always 9 digits long
+            val n = ((h[0].toLong() and 0xFF) shl 32 or ((h[1].toLong() and 0xFF) shl 24) or
+                ((h[2].toLong() and 0xFF) shl 16) or ((h[3].toLong() and 0xFF) shl 8) or (h[4].toLong() and 0xFF))
+            val nine = (n % 900_000_000L + 100_000_000L).toString()
+            nine
+        } else {
+            val r = java.security.SecureRandom()
+            val sb = StringBuilder()
+            sb.append(1 + r.nextInt(9))
+            repeat(8) { sb.append(r.nextInt(10)) }
+            sb.toString()
+        }
         sp.edit().putString("device_id", id).apply()
         return id
     }

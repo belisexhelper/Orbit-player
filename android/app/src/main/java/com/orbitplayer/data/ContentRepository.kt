@@ -174,8 +174,12 @@ class ContentRepository(private val context: Context, val db: AppDatabase, priva
                 if (existingId == null) changed = true // a newly added list needs a content sync
             }.onFailure { AppLog.w("Server playlist import failed: ${it.message}") }
         }
-        // drop managed playlists the server no longer sends (but never the user's local ones)
-        for (sid in map.keys().asSequence().filterNot(seen::contains).toList()) {
+        // Only reconcile deletions when the server actually sent a playlist set (arr != null). If the
+        // config came without a "playlists" field, we keep everything as-is — a transient/empty config
+        // must never wipe lists already on the device. A real removal on the panel sends an explicit
+        // array that omits the list, and only then is the managed (panel-pushed) list dropped. The
+        // user's own local lists are never in this map, so they are never touched.
+        if (arr != null) for (sid in map.keys().asSequence().filterNot(seen::contains).toList()) {
             val lid = map.optString(sid)
             if (lid.isNotBlank()) runCatching { removePlaylist(lid); changed = true }
             map.remove(sid)

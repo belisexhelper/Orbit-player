@@ -321,17 +321,8 @@ fun TvApp(vm: AppViewModel, onExit: () -> Unit) {
             }
             // the menu's focus target must always exist (screens without their own item, e.g. Add playlist:
             // Live TV), else returning focus to the app (keyboard closed) or Left would crash
-            // sections the panel turned off are hidden from the menu
-            val rail = RAIL.filter {
-                when (it.route) {
-                    Route.Live -> settings.showLive
-                    Route.Movies -> settings.showMovies
-                    Route.Series -> settings.showSeries
-                    else -> true
-                }
-            }
-            val railTarget = rail.firstOrNull { it.route == section } ?: rail.firstOrNull { it.route == Route.Live } ?: rail.first()
-            rail.forEach { item ->
+            val railTarget = RAIL.firstOrNull { it.route == section } ?: RAIL.firstOrNull { it.route == Route.Live } ?: RAIL.first()
+            RAIL.forEach { item ->
                 val active = item.route == section
                 Focusable(
                     onClick = {
@@ -352,20 +343,6 @@ fun TvApp(vm: AppViewModel, onExit: () -> Unit) {
                         }
                     }
                 }
-            }
-            Spacer(Modifier.weight(1f))
-            // Show the ID only after the menu has finished opening, with a gentle fade, so it does not
-            // flash or jump while the rail is still expanding.
-            var showId by remember { mutableStateOf(false) }
-            LaunchedEffect(railOpen) {
-                if (railOpen) { kotlinx.coroutines.delay(280); showId = true } else showId = false
-            }
-            androidx.compose.animation.AnimatedVisibility(
-                visible = railOpen && showId,
-                enter = androidx.compose.animation.fadeIn(tween(220)),
-                exit = androidx.compose.animation.fadeOut(tween(90)),
-            ) {
-                com.orbitplayer.ui.components.DeviceIdBadge(modifier = Modifier.padding(start = 14.dp, top = 8.dp))
             }
         }
     }

@@ -45,7 +45,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -53,9 +52,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -381,69 +378,6 @@ fun Loading(text: String = "", modifier: Modifier = Modifier) {
             Spacer(Modifier.height(14.dp))
             Text(text, color = Orbit.colors.textMuted, style = MaterialTheme.typography.bodyMedium)
         }
-    }
-}
-
-/**
- * The device's own ID, shown so it can be matched to the management panel.
- * [big] = the large badge for the empty "no playlist" screen; otherwise a small line for the menu / About.
- */
-@Composable
-fun DeviceIdBadge(big: Boolean = false, modifier: Modifier = Modifier) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val id = androidx.compose.runtime.remember { com.orbitplayer.core.DeviceInfo.deviceIdPretty(ctx) }
-    val c = Orbit.colors
-    if (big) {
-        Column(
-            modifier.clip(RoundedCornerShape(14.dp)).background(c.surface).padding(horizontal = 28.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("DEVICE ID", color = c.textMuted, style = MaterialTheme.typography.labelLarge, letterSpacing = 3.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(id, color = c.accent, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, fontFamily = FontFamily.Monospace)
-        }
-    } else {
-        Text("ID  $id", modifier, color = c.textMuted, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, letterSpacing = 1.sp)
-    }
-}
-
-/** Encodes [text] as a QR bitmap (black on white), or null if encoding fails. */
-fun qrCode(text: String, size: Int): android.graphics.Bitmap? = runCatching {
-    val m = com.google.zxing.qrcode.QRCodeWriter()
-        .encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size, mapOf(com.google.zxing.EncodeHintType.MARGIN to 1))
-    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-    for (x in 0 until size) for (y in 0 until size)
-        bmp.setPixel(x, y, if (m[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-    bmp
-}.getOrNull()
-
-/**
- * Quick-connect block for the "no playlist" screen: a QR the customer scans to open the connect page
- * for this exact device. The link carries the device's own 9-digit ID, so no extra code is needed —
- * scanning (or typing the ID on the site) lets them attach a playlist.
- */
-@Composable
-fun ConnectQr(modifier: Modifier = Modifier) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val c = Orbit.colors
-    val id = remember { com.orbitplayer.core.DeviceInfo.deviceId(ctx) }
-    val pretty = remember { com.orbitplayer.core.DeviceInfo.deviceIdPretty(ctx) }
-    val link = remember(id) { "${com.orbitplayer.core.ServerClient.baseUrl(ctx)}/link?code=$id" }
-    val qr = remember(link) { qrCode(link, 420) }
-    Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(c.surface).padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (qr != null) {
-            androidx.compose.foundation.Image(
-                qr.asImageBitmap(), "QR code to add a playlist",
-                modifier = Modifier.size(180.dp).clip(RoundedCornerShape(8.dp)),
-            )
-            Spacer(Modifier.height(12.dp))
-        }
-        Text("Scan to add a playlist", color = c.text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        Text("or enter ID $pretty", color = c.textMuted, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, letterSpacing = 1.sp)
     }
 }
 

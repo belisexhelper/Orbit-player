@@ -43,7 +43,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ClosedCaption
@@ -110,7 +109,6 @@ val SECTIONS = listOf(
     SettingsSection("subtitles", "Subtitles", Icons.Filled.ClosedCaption),
     SettingsSection("parental", "Parental control", Icons.Filled.FamilyRestroom),
     SettingsSection("startup", "Start-up", Icons.Filled.PowerSettingsNew, tvOnly = true),
-    SettingsSection("launcher", "Launcher & kiosk", Icons.Filled.Apps),
     SettingsSection("history", "Watch history", Icons.Filled.History),
     SettingsSection("backup", "Backup & restore", Icons.Filled.Backup),
     SettingsSection("tools", "Speed test & diagnostics", Icons.Filled.Build),
@@ -123,9 +121,7 @@ val SECTIONS = listOf(
 fun SettingsScreen(vm: AppViewModel) {
     val tv = LocalIsTv.current
     val c = Orbit.colors
-    val st by vm.settings.collectAsState()
-    // "Launcher & kiosk" stays hidden (background) unless the panel turns it on.
-    val sections = SECTIONS.filter { (tv || !it.tvOnly) && (it.id != "launcher" || st.showLauncherKiosk) }
+    val sections = SECTIONS.filter { tv || !it.tvOnly }
     if (tv) {
         val back = vm.settingsReturn
         var current by remember { mutableStateOf(back?.first?.takeIf { id -> sections.any { it.id == id } } ?: sections.first().id) }
@@ -323,54 +319,6 @@ fun SectionContent(vm: AppViewModel, id: String) {
                 item { ToggleRow("Start with the device", s.autostartOnBoot, "Some devices don't allow apps to start on boot") { v -> set { it.copy(autostartOnBoot = v) } } }
                 item { ToggleRow("Ask before exiting", s.confirmExit) { v -> set { it.copy(confirmExit = v) } } }
             }
-            "launcher" -> {
-                item {
-                    val ctx = androidx.compose.ui.platform.LocalContext.current
-                    val isHome = androidx.compose.runtime.remember { com.orbitplayer.core.Launcher.isDefaultHome(ctx) }
-                    SettingRow("Use as home screen", subtitle = if (isHome) "Orbit is the home screen now" else "Make Orbit the device's home screen (launcher)") {
-                        com.orbitplayer.core.Launcher.openHomeChooser(ctx)
-                    }
-                }
-                item {
-                    val ctx = androidx.compose.ui.platform.LocalContext.current
-                    SettingRow("Open launcher", subtitle = "Preview it and choose which apps show as tiles") {
-                        ctx.startActivity(android.content.Intent(ctx, com.orbitplayer.ui.LauncherActivity::class.java))
-                    }
-                }
-                item {
-                    val ctx = androidx.compose.ui.platform.LocalContext.current
-                    val id = androidx.compose.runtime.remember { com.orbitplayer.core.DeviceInfo.deviceIdPretty(ctx) }
-                    // Re-read on each (re)composition so the row reflects the live connection state.
-                    var reg by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.orbitplayer.core.ServerClient.isRegistered(ctx)) }
-                    var err by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.orbitplayer.core.ServerClient.lastError) }
-                    androidx.compose.runtime.LaunchedEffect(Unit) {
-                        while (true) {
-                            reg = com.orbitplayer.core.ServerClient.isRegistered(ctx)
-                            err = com.orbitplayer.core.ServerClient.lastError
-                            kotlinx.coroutines.delay(2000)
-                        }
-                    }
-                    val status = when {
-                        reg -> "Connected"
-                        err != null -> "Error"
-                        else -> "Connecting…"
-                    }
-                    val detail = if (!reg && err != null) " · last error: $err" else ""
-                    SettingRow(
-                        "Management",
-                        value = status,
-                        subtitle = "Server ${com.orbitplayer.core.ServerClient.baseUrl(ctx)} · Device ID $id$detail · tiles and kiosk are set from the panel",
-                    ) { }
-                }
-                item {
-                    val ctx = androidx.compose.ui.platform.LocalContext.current
-                    val owner = androidx.compose.runtime.remember { com.orbitplayer.core.Kiosk.isDeviceOwner(ctx) }
-                    val label = androidx.compose.runtime.remember { com.orbitplayer.core.Kiosk.levelLabel(ctx) }
-                    val sub = if (owner) "Full kiosk available"
-                    else "For full kiosk (level 3), run on a factory-fresh device:\n${com.orbitplayer.core.Kiosk.setupCommand(ctx)}"
-                    SettingRow("Kiosk level", value = label, subtitle = sub) { }
-                }
-            }
             "history" -> item { HistorySection(vm) }
             "backup" -> item { BackupSection(vm) }
             "tools" -> {
@@ -414,7 +362,6 @@ private fun AboutText(tv: Boolean) {
                     Text("Orbit Player ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Orbit.colors.text, style = MaterialTheme.typography.titleMedium)
                     Text("Orbit Player is a media player. It does not provide or include any channels, movies or other content. Add the playlist you received from your provider.", color = Orbit.colors.textMuted, style = MaterialTheme.typography.bodyMedium)
                     Text("Interface: ${if (tv) "TV (remote control)" else "Phone / tablet (touch)"}", color = Orbit.colors.textMuted, style = MaterialTheme.typography.bodySmall)
-                    com.orbitplayer.ui.components.DeviceIdBadge()
                 }
 }
 

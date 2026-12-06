@@ -60,6 +60,11 @@ class MainActivity : ComponentActivity() {
                 if (!isTv) setFullscreen(open)
             }
         }
+        val f = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_SCREEN_OFF)
+            addAction(android.content.Intent.ACTION_SCREEN_ON)
+        }
+        registerReceiver(screenReceiver, f)
         val lastCrash = (application as App).takeLastCrash()
         setContent {
             var crashText by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(lastCrash) }
@@ -130,14 +135,24 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
         if (!pip) {
-            vm.playback.saveProgress()
-            vm.playback.pause()
+            vm.playback.suspendForBackground()
+        }
+    }
+
+    /** Some TVs go to standby without stopping the app: the screen switching off is the signal */
+    private val screenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+            when (i.action) {
+                android.content.Intent.ACTION_SCREEN_OFF -> if (!(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode)) vm.playback.suspendForBackground()
+                android.content.Intent.ACTION_SCREEN_ON -> if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) vm.playback.resumeIfReady()
+            }
         }
     }
 
     override fun onDestroy() {
         // leaving the app for good: nothing should keep playing
         if (isFinishing) vm.playback.stop()
+        runCatching { unregisterReceiver(screenReceiver) }
         super.onDestroy()
     }
 

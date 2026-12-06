@@ -165,6 +165,14 @@ class PlaybackManager(private val context: Context, private val store: Store, pr
     private var previousChannelIndex = -1
     private var lastUrl = ""
 
+    /** true while the players are released because the app went to the background / the TV to standby */
+    private var suspended = false
+    private var suspendedPos = 0L
+
+    /** Increments when the ExoPlayer was released, so the picture view picks up the new one */
+    private val _playerVersion = MutableStateFlow(0)
+    val playerVersion: StateFlow<Int> = _playerVersion.asStateFlow()
+
     /** catch-up: offset (ms from the programme start) where the current archive stream begins */
     private var catchupOffset = 0L
     private var catchupJob: Job? = null
@@ -336,6 +344,7 @@ class PlaybackManager(private val context: Context, private val store: Store, pr
         reconnects = 0
         reconnectJob?.cancel()
         wantPlay = true
+        suspended = false
         triedHls = false
         manualEngine = null
         extraSubs = next.subtitles.toMutableList()
@@ -714,10 +723,48 @@ class PlaybackManager(private val context: Context, private val store: Store, pr
         if (usingVlc) vlc.pause() else built?.pause()
     }
 
+    /**
+     * App in the background or TV in standby: release both players completely. A player that only stays paused
+     * comes back from standby with a dead decoder, surface and connections, and nothing plays until the app restarts.
+     */
+    fun suspendForBackground() {
+        if (suspended) return
+        val cur = _item.value
+        if (cur == null) {
+            pause()
+            return
+        }
+        suspendedPos = if (cur.seekable) enginePositionMs else 0L
+        saveProgress()
+        wantPlay = false
+        suspended = true
+        reconnectJob?.cancel()
+        watchdogJob?.cancel()
+        runCatching { if (usingVlc) vlc.stop() }
+        runCatching { built?.let { it.stop(); it.release() } }
+        built = null
+        _playing.value = false
+        _buffering.value = false
+        _playerVersion.value++
+    }
+
     fun resumeIfReady() {
         val cur = _item.value ?: return
         val wasPaused = !wantPlay
         wantPlay = true
+        if (suspended) {
+            suspended = false
+            // fresh players: live starts again at the live point, movies/episodes where they were
+            if (cur.isLive) start(_index.value)
+            else {
+                retries = 0
+                reconnects = 0
+                _error.value = null
+                val url = currentUrl()
+                if (url.isNotBlank()) prepare(url, suspendedPos) else start(_index.value)
+            }
+            return
+        }
         // live TV coming back from the background: start again at the live point
         if (cur.isLive && wasPaused) {
             start(_index.value)

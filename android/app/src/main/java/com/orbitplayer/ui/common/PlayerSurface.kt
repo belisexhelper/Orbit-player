@@ -63,6 +63,8 @@ private fun VlcSurface(playback: PlaybackManager, aspect: String, modifier: Modi
 @OptIn(UnstableApi::class)
 @Composable
 private fun ExoSurface(playback: PlaybackManager, settings: AppSettings, aspect: String, modifier: Modifier) {
+    // a new player after standby: recompose so the view gets it
+    @Suppress("UNUSED_VARIABLE") val playerVersion by playback.playerVersion.collectAsState()
     AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {

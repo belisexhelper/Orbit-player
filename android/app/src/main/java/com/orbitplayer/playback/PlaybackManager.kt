@@ -166,7 +166,8 @@ class PlaybackManager(private val context: Context, private val store: Store, pr
     private var lastUrl = ""
 
     /** true while the players are released because the app went to the background / the TV to standby */
-    private var suspended = false
+    var suspended = false
+        private set
     private var suspendedPos = 0L
 
     /** Increments when the ExoPlayer was released, so the picture view picks up the new one */
@@ -754,6 +755,7 @@ class PlaybackManager(private val context: Context, private val store: Store, pr
         wantPlay = true
         if (suspended) {
             suspended = false
+            _playerVersion.value++ // new picture view (the old surface is dead after standby)
             // fresh players: live starts again at the live point, movies/episodes where they were
             if (cur.isLive) start(_index.value)
             else {

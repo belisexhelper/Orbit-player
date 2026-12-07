@@ -28,7 +28,8 @@ fun resizeModeOf(aspect: String): Int = when (aspect) {
 @Composable
 fun PlayerSurface(playback: PlaybackManager, settings: AppSettings, aspect: String, modifier: Modifier = Modifier) {
     val engine by playback.engine.collectAsState()
-    key(engine) {
+    val version by playback.playerVersion.collectAsState()
+    key(engine, version) {
         if (engine == "vlc") VlcSurface(playback, aspect, modifier) else ExoSurface(playback, settings, aspect, modifier)
     }
 }
@@ -63,8 +64,6 @@ private fun VlcSurface(playback: PlaybackManager, aspect: String, modifier: Modi
 @OptIn(UnstableApi::class)
 @Composable
 private fun ExoSurface(playback: PlaybackManager, settings: AppSettings, aspect: String, modifier: Modifier) {
-    // a new player after standby: recompose so the view gets it
-    @Suppress("UNUSED_VARIABLE") val playerVersion by playback.playerVersion.collectAsState()
     AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {
@@ -80,7 +79,7 @@ private fun ExoSurface(playback: PlaybackManager, settings: AppSettings, aspect:
             }
         },
         update = { v ->
-            if (v.player !== playback.player) v.player = playback.player
+            if (!playback.suspended && v.player !== playback.player) v.player = playback.player
             v.resizeMode = resizeModeOf(aspect)
             styleSubtitles(v, settings)
             v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
